@@ -95,7 +95,7 @@ function displayHeadlines(headlinesData) {
             // Source tag
             const sourceTag = document.createElement('span');
             sourceTag.className = 'source-tag';
-            sourceTag.textContent = `[${feed.name}]`;
+            sourceTag.textContent = feed.name;
 
             // Headline link
             const link = document.createElement('a');
@@ -226,19 +226,25 @@ function initDarkMode() {
         isDarkMode = prefersDark;
     }
 
-    // Apply dark mode if needed
+    // Apply mode based on initial state
     if (isDarkMode) {
         document.body.classList.add('dark-mode');
+        document.body.classList.remove('light-mode');
         toggle.textContent = '☼ Modo Claro';
     } else {
+        document.body.classList.remove('dark-mode');
+        document.body.classList.add('light-mode');
         toggle.textContent = '◐ Modo Oscuro';
     }
 
     // Toggle dark mode on click
     toggle.addEventListener('click', () => {
-        document.body.classList.toggle('dark-mode');
+        const goingDark = !document.body.classList.contains('dark-mode');
 
-        if (document.body.classList.contains('dark-mode')) {
+        document.body.classList.toggle('dark-mode', goingDark);
+        document.body.classList.toggle('light-mode', !goingDark);
+
+        if (goingDark) {
             toggle.textContent = '☼ Modo Claro';
             localStorage.setItem('darkMode', 'enabled');
         } else {
@@ -247,17 +253,13 @@ function initDarkMode() {
         }
     });
 
-    // Optional: Listen for system preference changes
+    // Listen for system preference changes
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
         // Only auto-switch if user hasn't set a manual preference
         if (!localStorage.getItem('darkMode')) {
-            if (e.matches) {
-                document.body.classList.add('dark-mode');
-                toggle.textContent = '☼ Modo Claro';
-            } else {
-                document.body.classList.remove('dark-mode');
-                toggle.textContent = '◐ Modo Oscuro';
-            }
+            document.body.classList.toggle('dark-mode', e.matches);
+            document.body.classList.toggle('light-mode', !e.matches);
+            toggle.textContent = e.matches ? '☼ Modo Claro' : '◐ Modo Oscuro';
         }
     });
 }
