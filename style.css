@@ -13,8 +13,6 @@
   --gray-medium: #595959;
   --gray-light: #6F6F6F;
   --gray-rule: #D4D4D4;
-  --rule-heavy: 3px solid var(--fg);
-  --rule-light: 1px solid var(--gray-rule);
   --unit: 8px;
 }
 
@@ -66,7 +64,7 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: calc(var(--unit) * 6) 0 calc(var(--unit) * 4);
-  border-bottom: var(--rule-heavy);
+  border-bottom: 3px solid var(--fg);
   margin-bottom: calc(var(--unit) * 4);
 }
 
@@ -117,7 +115,7 @@ body {
 #filters {
   margin-bottom: calc(var(--unit) * 4);
   padding-bottom: calc(var(--unit) * 3);
-  border-bottom: var(--rule-heavy);
+  border-bottom: 3px solid var(--fg);
 }
 
 .section-label {
@@ -162,7 +160,7 @@ button.filter-btn.active {
   grid-template-columns: 120px 1fr auto;
   gap: calc(var(--unit) * 3);
   padding: calc(var(--unit) * 2) 0;
-  border-bottom: var(--rule-light);
+  border-bottom: 1px solid var(--gray-rule);
   align-items: baseline;
 }
 
@@ -227,7 +225,7 @@ button.filter-btn.active {
 /* --- Footer --- */
 footer {
   padding: calc(var(--unit) * 4) 0;
-  border-top: var(--rule-heavy);
+  border-top: 3px solid var(--fg);
   margin-top: calc(var(--unit) * 4);
   font-size: 0.75rem;
   color: var(--gray-light);
