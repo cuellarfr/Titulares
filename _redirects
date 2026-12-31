@@ -1,0 +1,5 @@
+# Google checks this file on the old address, so it stays there
+https://titulares.netlify.app/google5d30e41414e86999.html /google5d30e41414e86999.html 200!
+
+# Everything else on the old address goes to the new one
+https://titulares.netlify.app/* https://titulares.cuellar.fr/:splat 301!
