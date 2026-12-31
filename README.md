@@ -6,7 +6,7 @@
 
 ## Diseño
 
-Usa [puchero](https://puchero.cuellar.fr), mi sistema de diseño. `theme.css` es una copia sin cambios de [su tema](https://github.com/cuellarfr/puchero/blob/v0.6.0/src/styles/theme.css) (v0.6.0): para actualizarlo, basta con sustituir el archivo. Las fuentes, Newsreader e IBM Plex Sans (OFL), están en `fonts/`.
+Usa [puchero](https://puchero.cuellar.fr), mi sistema de diseño. `theme.css` es una copia sin cambios de [su tema](https://github.com/cuellarfr/puchero/blob/v0.7.0/src/styles/theme.css) (v0.7.0): para actualizarlo, basta con sustituir el archivo. Las fuentes, Newsreader e IBM Plex Sans (OFL), están en `fonts/`.
 
 ## Titulares
 

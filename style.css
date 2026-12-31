@@ -166,6 +166,15 @@ main {
   border-color: var(--primary);
 }
 
+/* High contrast mode: keep these fills, which theme.css points to the reader's
+   own colors, or the chosen source would look like the rest */
+@media (forced-colors: active) {
+  .logo-mark,
+  .button[aria-pressed='true'] {
+    forced-color-adjust: none;
+  }
+}
+
 /* The theme button names the mode it switches to */
 :root[data-theme='dark'] .to-dark,
 :root:not([data-theme='dark']) .to-light {

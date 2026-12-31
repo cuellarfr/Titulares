@@ -356,3 +356,65 @@
   --sidebar-border: var(--base-800);
   --sidebar-ring: var(--orange-400);
 }
+
+/*
+ * High contrast mode, such as Windows contrast themes: the reader picks a few
+ * colors and the browser drops all others, so a state drawn with a fill would
+ * vanish. These names point to the reader's own colors, which the browser
+ * keeps. They're the same in light and dark. Charts keep their colors, in
+ * steps that reach 3:1 on both a white and a dark background.
+ */
+@media (forced-colors: active) {
+  :root,
+  :root[data-theme="dark"],
+  :root.dark {
+    --background: Canvas;
+    --foreground: CanvasText;
+    --page: Canvas;
+    --card: Canvas;
+    --card-foreground: CanvasText;
+    --popover: Canvas;
+    --popover-foreground: CanvasText;
+
+    --primary: Highlight;
+    --primary-foreground: HighlightText;
+    --secondary: Canvas;
+    --secondary-foreground: CanvasText;
+    --muted: Canvas;
+    --muted-foreground: CanvasText;
+    --accent: Canvas;
+    --accent-foreground: CanvasText;
+    --destructive: CanvasText;
+    --success: CanvasText;
+    --warning: CanvasText;
+    --info: CanvasText;
+
+    --link: LinkText;
+    --link-underline: LinkText;
+    --marker: Highlight;
+    --highlight: Canvas;
+    --highlight-foreground: CanvasText;
+
+    --border: CanvasText;
+    --input: CanvasText;
+    --ring: Highlight;
+
+    --chart-1: var(--orange-400);
+    --chart-2: CanvasText;
+    --chart-3: var(--blue-400);
+    --chart-4: var(--green-400);
+    --chart-5: var(--magenta-400);
+    --chart-6: var(--yellow-600);
+    --chart-7: var(--cyan-500);
+    --chart-8: var(--purple-400);
+
+    --sidebar: Canvas;
+    --sidebar-foreground: CanvasText;
+    --sidebar-primary: Highlight;
+    --sidebar-primary-foreground: HighlightText;
+    --sidebar-accent: Canvas;
+    --sidebar-accent-foreground: CanvasText;
+    --sidebar-border: CanvasText;
+    --sidebar-ring: Highlight;
+  }
+}
