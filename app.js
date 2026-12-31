@@ -1,19 +1,13 @@
 // app.js
 
-const feeds = [
-    { name: 'El País', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ultimas-noticias/portada' },
-    { name: 'El Mundo', url: 'https://e00-elmundo.uecdn.es/rss/portada.xml' },
-    { name: 'El Diario', url: 'https://www.eldiario.es/rss' },
-    { name: 'El Periódico', url: 'https://www.elperiodico.com/es/cds/rss/?id=board.xml' },
-    { name: 'ABC', url: 'https://www.abc.es/rss/2.0/portada/' },
-    { name: 'El Español', url: 'https://www.elespanol.com/rss/' },
-    { name: '20 Minutos', url: 'https://www.20minutos.es/rss/' }
-];
+// The newspapers are listed in netlify/functions/feeds.mjs
+const FEEDS_URL = '/api/feeds';
 
 let currentFilter = 'all';
 const CACHE_DURATION = 10 * 60 * 1000; // 10 minutes in milliseconds
 const AUTO_REFRESH_INTERVAL = 15 * 60 * 1000; // 15 minutes in milliseconds
-const FETCH_TIMEOUT = 8000; // 8 seconds timeout per feed
+const FETCH_TIMEOUT = 15000; // 15 seconds in milliseconds
+const MAX_STALE_AGE = 24 * 60 * 60 * 1000; // how long a feed's last good copy can stand in for it
 
 // Format relative time (e.g., "2 hours ago")
 function getRelativeTime(timestamp) {
@@ -71,14 +65,27 @@ function displayHeadlines(headlinesData) {
     const filterButtons = filtersContainer.querySelectorAll('.filter-btn:not([data-source="all"])');
     filterButtons.forEach(btn => btn.remove());
 
+    // Say which sources are missing
+    const missing = headlinesData.filter(({ items }) => items.length === 0);
+    if (missing.length > 0) {
+        const notice = document.createElement('p');
+        notice.className = 'notice';
+        notice.setAttribute('role', 'status');
+        notice.textContent = `Ahora no se puede cargar: ${missing.map(({ feed }) => feed.name).join(', ')}. Se volverá a intentar en unos minutos.`;
+        headlinesContainer.appendChild(notice);
+    }
+
     // Create filter buttons and display headlines
     const sourcesAdded = new Set();
 
     headlinesData.forEach(({ feed, items }) => {
+        if (items.length === 0) return;
+
         // Create filter button for this source (only once per source)
         if (!sourcesAdded.has(feed.name)) {
             const filterBtn = document.createElement('button');
-            filterBtn.className = 'filter-btn';
+            filterBtn.className = 'button filter-btn';
+            filterBtn.type = 'button';
             filterBtn.textContent = feed.name;
             filterBtn.dataset.source = feed.name;
             filterBtn.addEventListener('click', () => filterBySource(feed.name));
@@ -114,28 +121,21 @@ function displayHeadlines(headlinesData) {
             headlinesContainer.appendChild(headlineDiv);
         });
     });
+
+    // Keep the chosen source after a refresh, unless it failed to load this time
+    filterBySource(sourcesAdded.has(currentFilter) ? currentFilter : 'all');
 }
 
-// Fetch a single feed with timeout
-async function fetchSingleFeed(feed) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
-
+// Fetch every feed at once. A feed that failed comes with no items.
+async function fetchFeeds() {
     try {
-        const response = await fetch(
-            `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}`,
-            { signal: controller.signal }
-        );
-        clearTimeout(timeoutId);
-        const data = await response.json();
+        const response = await fetch(FEEDS_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-        return {
-            feed: feed,
-            items: data.items || []
-        };
+        const results = await response.json();
+        return results.map(result => ({ ...result, fetchedAt: Date.now() }));
     } catch (error) {
-        clearTimeout(timeoutId);
-        console.error(`Error fetching ${feed.name}:`, error.name === 'AbortError' ? 'Timeout' : error);
+        console.error('Error fetching headlines:', error);
         return null;
     }
 }
@@ -155,17 +155,23 @@ async function fetchHeadlines(useCache = true) {
     
     // Show loading indicator
     const headlinesContainer = document.getElementById('headlines');
-    headlinesContainer.innerHTML = '<div class="loading">Cargando noticias...</div>';
+    headlinesContainer.innerHTML = '<div class="loading" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Cargando noticias...</div>';
 
-    // Fetch all feeds in parallel
-    const feedPromises = feeds.map(feed => fetchSingleFeed(feed));
-    const results = await Promise.all(feedPromises);
+    const results = await fetchFeeds();
 
-    // Filter out failed requests
-    const headlinesData = results.filter(result => result !== null);
+    // Where a feed failed, use its last good copy if it isn't too old
+    const lastGood = (loadFromCache() || []).filter(({ items, fetchedAt }) =>
+        items.length > 0 && Date.now() - fetchedAt < MAX_STALE_AGE
+    );
+    const headlinesData = results
+        ? results.map(result => result.items.length > 0
+            ? result
+            : lastGood.find(({ feed }) => feed.name === result.feed.name) || result)
+        : lastGood;
 
     if (headlinesData.length === 0) {
-        headlinesContainer.innerHTML = '<div class="error">No se pudieron cargar las noticias. Intenta de nuevo más tarde.</div>';
+        displayHeadlines([]); // removes the filter buttons from an earlier load
+        headlinesContainer.innerHTML = '<div class="error" role="alert">No se pudieron cargar las noticias. Intenta de nuevo más tarde.</div>';
         return;
     }
 
@@ -181,10 +187,7 @@ function filterBySource(source) {
 
     // Update active button
     document.querySelectorAll('.filter-btn').forEach(btn => {
-        btn.classList.remove('active');
-        if (btn.dataset.source === source) {
-            btn.classList.add('active');
-        }
+        btn.setAttribute('aria-pressed', String(btn.dataset.source === source));
     });
 
     // Show/hide headlines
@@ -205,61 +208,27 @@ function initAllButton() {
     }
 }
 
-// Dark mode toggle
+// Dark mode toggle. A script in each page's <head> sets the first theme, and
+// the button's label and icon follow data-theme in style.css.
 function initDarkMode() {
-    const toggle = document.getElementById('dark-mode-toggle');
+    const root = document.documentElement;
 
-    // Check for saved preference first (user's choice takes priority)
-    const savedMode = localStorage.getItem('darkMode');
-
-    // If no saved preference, check system preference
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-    // Determine initial state
-    let isDarkMode = false;
-    if (savedMode === 'enabled') {
-        isDarkMode = true;
-    } else if (savedMode === 'disabled') {
-        isDarkMode = false;
-    } else {
-        // No saved preference, use system preference
-        isDarkMode = prefersDark;
+    // theme-color paints the bar around the installed app
+    function setTheme(dark) {
+        root.dataset.theme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#100f0f' : '#fffcf0';
     }
 
-    // Apply mode based on initial state
-    if (isDarkMode) {
-        document.body.classList.add('dark-mode');
-        document.body.classList.remove('light-mode');
-        toggle.textContent = '☼ Modo Claro';
-    } else {
-        document.body.classList.remove('dark-mode');
-        document.body.classList.add('light-mode');
-        toggle.textContent = '◐ Modo Oscuro';
-    }
-
-    // Toggle dark mode on click
-    toggle.addEventListener('click', () => {
-        const goingDark = !document.body.classList.contains('dark-mode');
-
-        document.body.classList.toggle('dark-mode', goingDark);
-        document.body.classList.toggle('light-mode', !goingDark);
-
-        if (goingDark) {
-            toggle.textContent = '☼ Modo Claro';
-            localStorage.setItem('darkMode', 'enabled');
-        } else {
-            toggle.textContent = '◐ Modo Oscuro';
-            localStorage.setItem('darkMode', 'disabled');
-        }
+    document.getElementById('dark-mode-toggle').addEventListener('click', () => {
+        const goingDark = root.dataset.theme !== 'dark';
+        setTheme(goingDark);
+        localStorage.setItem('darkMode', goingDark ? 'enabled' : 'disabled');
     });
 
-    // Listen for system preference changes
+    // Follow the system only if the user hasn't chosen a theme
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-        // Only auto-switch if user hasn't set a manual preference
         if (!localStorage.getItem('darkMode')) {
-            document.body.classList.toggle('dark-mode', e.matches);
-            document.body.classList.toggle('light-mode', !e.matches);
-            toggle.textContent = e.matches ? '☼ Modo Claro' : '◐ Modo Oscuro';
+            setTheme(e.matches);
         }
     });
 }
@@ -273,7 +242,11 @@ function initAutoRefresh() {
 }
 
 // Initialize everything
-initAllButton();
-fetchHeadlines();
 initDarkMode();
-initAutoRefresh();
+
+// The About page has no headlines
+if (document.getElementById('headlines')) {
+    initAllButton();
+    fetchHeadlines();
+    initAutoRefresh();
+}

@@ -8,28 +8,59 @@
     <meta name="description" content="Todos los titulares de prensa en español.">
     <meta property="og:description" content="Todos los titulares de prensa en español."/>
     <meta name="twitter:description" content="Todos los titulares de prensa en español."/>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <meta name="theme-color" content="#fffcf0">
+    <link rel="icon" type="image/png" sizes="96x96" href="/icons/favicon-96.png">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="preload" href="fonts/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="theme.css">
     <link rel="stylesheet" href="style.css">
+    <script>
+        // Before the first paint, so the page doesn't flash: the saved choice, or the system's
+        (function () {
+            const saved = localStorage.getItem('darkMode');
+            const dark = saved ? saved === 'enabled' : matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            document.querySelector('meta[name="theme-color"]').content = dark ? '#100f0f' : '#fffcf0';
+        })();
+    </script>
 </head>
 <body>
     <div class="container">
         <header class="header">
-            <h1>Titulares</h1>
-            <button id="dark-mode-toggle">◐ Modo Oscuro</button>
+            <a class="logo" href="/">
+                <span class="logo-mark" aria-hidden="true">
+                    <!-- Icons: Lucide, https://lucide.dev, ISC License -->
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M15 5h6"/><path d="M15 12h6"/><path d="M3 19h18"/><path d="m3 12 3.553-7.724a.5.5 0 0 1 .894 0L11 12"/><path d="M3.92 10h6.16"/></svg>
+                </span>
+                titulares
+            </a>
+            <button class="button" id="dark-mode-toggle" type="button">
+                <svg class="icon to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+                <span class="to-dark">Modo oscuro</span>
+                <svg class="icon to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                <span class="to-light">Modo claro</span>
+            </button>
         </header>
 
-        <p class="subtitle">Todos los titulares de prensa en español.</p>
+        <main>
+            <h1>Todos los titulares de prensa en español</h1>
 
-        <!-- Filter buttons -->
-        <div id="filters">
-            <span class="section-label">Fuentes</span>
-            <button class="filter-btn active" data-source="all">Todos</button>
-        </div>
+            <div id="filters" role="group" aria-labelledby="filters-label">
+                <span class="filters-label" id="filters-label">Fuentes</span>
+                <button class="button filter-btn" type="button" data-source="all" aria-pressed="true">Todos</button>
+            </div>
 
-        <div id="headlines"></div>
+            <div id="headlines"></div>
+        </main>
 
         <footer>
-            <a href="/">Inicio</a> &nbsp;&middot;&nbsp; <a href="/about">Acerca de esta web</a> &nbsp;&middot;&nbsp; <a href="https://github.com/cuellarfr/Titulares/">GitHub</a> &nbsp;&middot;&nbsp; Hecho con <span style="color:var(--red)" aria-hidden="true">♥</span> por <a href="https://cuellar.fr">Carlos</a>
+            <a href="/" aria-current="page">Inicio</a>
+            <a href="/about">Acerca de esta web</a>
+            <a href="https://github.com/cuellarfr/Titulares/">GitHub</a>
+            <span class="credit">Hecho con <span class="heart" aria-hidden="true">♥</span> por <a href="https://cuellar.fr">Carlos</a></span>
         </footer>
     </div>
     <script src="app.js"></script>
