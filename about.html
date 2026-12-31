@@ -21,7 +21,8 @@
     <script>
         // Before the first paint, so the page doesn't flash: the saved choice, or the system's
         (function () {
-            const saved = localStorage.getItem('darkMode');
+            let saved = null;
+            try { saved = localStorage.getItem('darkMode'); } catch { /* the browser blocks storage */ }
             const dark = saved ? saved === 'enabled' : matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.dataset.theme = dark ? 'dark' : 'light';
             document.querySelector('meta[name="theme-color"]').content = dark ? '#100f0f' : '#fffcf0';

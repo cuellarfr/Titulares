@@ -4,10 +4,30 @@
 const FEEDS_URL = '/api/feeds';
 
 let currentFilter = 'all';
+let headlines = [];   // the last headlines we got, even if the page doesn't show them yet
+let shownLinks = null; // the links on the page, or null if there are no headlines on it
+let fetching = false;
 const CACHE_DURATION = 10 * 60 * 1000; // 10 minutes in milliseconds
 const AUTO_REFRESH_INTERVAL = 15 * 60 * 1000; // 15 minutes in milliseconds
 const FETCH_TIMEOUT = 15000; // 15 seconds in milliseconds
 const MAX_STALE_AGE = 24 * 60 * 60 * 1000; // how long a feed's last good copy can stand in for it
+
+// Storage can be blocked or full. The page works without it.
+function readStorage(key) {
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+function writeStorage(key, value) {
+    try {
+        localStorage.setItem(key, value);
+    } catch (e) {
+        console.warn('Could not save', key, e);
+    }
+}
 
 // Format relative time (e.g., "2 hours ago")
 function getRelativeTime(timestamp) {
@@ -27,7 +47,7 @@ function getRelativeTime(timestamp) {
 
 // Check if cache is valid
 function isCacheValid() {
-    const cacheTime = localStorage.getItem('headlinesCacheTime');
+    const cacheTime = readStorage('headlinesCacheTime');
     if (!cacheTime) return false;
 
     const now = Date.now();
@@ -36,7 +56,7 @@ function isCacheValid() {
 
 // Load headlines from cache
 function loadFromCache() {
-    const cachedData = localStorage.getItem('headlinesCache');
+    const cachedData = readStorage('headlinesCache');
     if (!cachedData) return null;
 
     try {
@@ -49,12 +69,56 @@ function loadFromCache() {
 
 // Save headlines to cache
 function saveToCache(headlines) {
-    localStorage.setItem('headlinesCache', JSON.stringify(headlines));
-    localStorage.setItem('headlinesCacheTime', Date.now().toString());
+    writeStorage('headlinesCache', JSON.stringify(headlines));
+    writeStorage('headlinesCacheTime', Date.now().toString());
+}
+
+function getLinks(headlinesData) {
+    return headlinesData.flatMap(({ items }) => items.map(({ link }) => link));
+}
+
+// The bar at the bottom: what happened, and a button to act on it
+function showUpdate(text, buttonLabel, onClick) {
+    const button = document.getElementById('updates-button');
+    const hadFocus = document.activeElement === button;
+
+    document.getElementById('updates-text').textContent = text;
+    document.getElementById('updates').classList.toggle('shown', text !== '');
+    button.hidden = !buttonLabel;
+    button.textContent = buttonLabel || '';
+    button.onclick = onClick || null;
+
+    // The button is gone: leave the focus somewhere useful, without moving the page
+    if (hadFocus && button.hidden) focusHeadlines();
+}
+
+function focusHeadlines() {
+    document.getElementById('headlines').focus({ preventScroll: true });
+}
+
+// Show new headlines when the reader asks for them, from the top
+function showLatest() {
+    displayHeadlines(headlines);
+    showUpdate('');
+    focusHeadlines();
+    window.scrollTo(0, 0);
+}
+
+// When the headlines on the page are from, such as "14:32" or "30 dic, 22:10"
+function getUpdateTime(headlinesData) {
+    const date = new Date(Math.max(...headlinesData.map(({ fetchedAt }) => fetchedAt || 0)));
+    const options = { hour: '2-digit', minute: '2-digit' };
+    if (date.toDateString() !== new Date().toDateString()) {
+        options.day = 'numeric';
+        options.month = 'short';
+    }
+    return date.toLocaleString('es-ES', options);
 }
 
 // Display headlines from data
 function displayHeadlines(headlinesData) {
+    shownLinks = headlinesData.length > 0 ? new Set(getLinks(headlinesData)) : null;
+
     const headlinesContainer = document.getElementById('headlines');
     const filtersContainer = document.getElementById('filters');
 
@@ -113,6 +177,7 @@ function displayHeadlines(headlinesData) {
             // Timestamp
             const timestamp = document.createElement('span');
             timestamp.className = 'timestamp';
+            timestamp.dataset.date = item.pubDate;
             timestamp.textContent = getRelativeTime(item.pubDate);
 
             headlineDiv.appendChild(sourceTag);
@@ -124,6 +189,13 @@ function displayHeadlines(headlinesData) {
 
     // Keep the chosen source after a refresh, unless it failed to load this time
     filterBySource(sourcesAdded.has(currentFilter) ? currentFilter : 'all');
+}
+
+// Headlines can stay on the page for hours, so keep their times right
+function updateTimestamps() {
+    document.querySelectorAll('.timestamp').forEach(timestamp => {
+        timestamp.textContent = getRelativeTime(timestamp.dataset.date);
+    });
 }
 
 // Fetch every feed at once. A feed that failed comes with no items.
@@ -140,46 +212,85 @@ async function fetchFeeds() {
     }
 }
 
-async function fetchHeadlines(useCache = true) {
+// With headlines on the page, a refresh never replaces them by itself: someone
+// may be reading. asked = the reader pressed a button to get them.
+async function fetchHeadlines({ useCache = true, asked = false } = {}) {
+    if (fetching) return;
+
     // Check cache first and display immediately if available
     if (useCache && isCacheValid()) {
-        console.log('Loading from cache...');
         const cachedData = loadFromCache();
         if (cachedData) {
-            displayHeadlines(cachedData);
+            headlines = cachedData;
+            displayHeadlines(headlines);
             return;
         }
     }
 
-    console.log('Fetching fresh data...');
-    
-    // Show loading indicator
+    fetching = true;
     const headlinesContainer = document.getElementById('headlines');
-    headlinesContainer.innerHTML = '<div class="loading" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Cargando noticias...</div>';
+    if (shownLinks === null) {
+        headlinesContainer.innerHTML = '<div class="loading" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Cargando noticias...</div>';
+    } else if (asked) {
+        document.getElementById('updates-text').textContent = 'Actualizando...';
+    }
 
     const results = await fetchFeeds();
+    fetching = false;
 
     // Where a feed failed, use its last good copy if it isn't too old
-    const lastGood = (loadFromCache() || []).filter(({ items, fetchedAt }) =>
+    const previous = headlines.length > 0 ? headlines : loadFromCache() || [];
+    const lastGood = previous.filter(({ items, fetchedAt }) =>
         items.length > 0 && Date.now() - fetchedAt < MAX_STALE_AGE
     );
-    const headlinesData = results
-        ? results.map(result => result.items.length > 0
-            ? result
-            : lastGood.find(({ feed }) => feed.name === result.feed.name) || result)
-        : lastGood;
 
-    if (headlinesData.length === 0) {
-        displayHeadlines([]); // removes the filter buttons from an earlier load
-        headlinesContainer.innerHTML = '<div class="error" role="alert">No se pudieron cargar las noticias. Intenta de nuevo más tarde.</div>';
+    if (!results) {
+        showFailure(lastGood);
         return;
     }
 
-    // Save to cache
-    saveToCache(headlinesData);
+    headlines = results.map(result => result.items.length > 0
+        ? result
+        : lastGood.find(({ feed }) => feed.name === result.feed.name) || result);
+    saveToCache(headlines); // only after a good answer, so an old copy never counts as new
 
-    // Display headlines
-    displayHeadlines(headlinesData);
+    if (shownLinks === null) {
+        displayHeadlines(headlines);
+        showUpdate('');
+    } else if (getLinks(headlines).every(link => shownLinks.has(link))) {
+        showUpdate('');
+    } else if (asked) {
+        showLatest();
+    } else {
+        showUpdate('Hay titulares nuevos.', 'Mostrar', showLatest);
+    }
+}
+
+// The refresh failed: keep the headlines we have and say when they're from
+function showFailure(lastGood) {
+    const retry = () => fetchHeadlines({ useCache: false, asked: true });
+
+    if (shownLinks === null && lastGood.length > 0) {
+        headlines = lastGood;
+        displayHeadlines(headlines);
+    }
+
+    if (shownLinks !== null) {
+        showUpdate(`No se pudo actualizar. Noticias de: ${getUpdateTime(headlines)}.`, 'Reintentar', retry);
+        return;
+    }
+
+    const headlinesContainer = document.getElementById('headlines');
+    headlinesContainer.innerHTML = '<div class="error" role="alert">No se pudieron cargar las noticias. Volveremos a intentarlo en unos minutos.</div>';
+    const button = document.createElement('button');
+    button.className = 'button retry';
+    button.type = 'button';
+    button.textContent = 'Reintentar ahora';
+    button.addEventListener('click', () => {
+        focusHeadlines(); // this button is about to disappear
+        retry();
+    });
+    headlinesContainer.appendChild(button);
 }
 
 function filterBySource(source) {
@@ -222,12 +333,12 @@ function initDarkMode() {
     document.getElementById('dark-mode-toggle').addEventListener('click', () => {
         const goingDark = root.dataset.theme !== 'dark';
         setTheme(goingDark);
-        localStorage.setItem('darkMode', goingDark ? 'enabled' : 'disabled');
+        writeStorage('darkMode', goingDark ? 'enabled' : 'disabled');
     });
 
     // Follow the system only if the user hasn't chosen a theme
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-        if (!localStorage.getItem('darkMode')) {
+        if (!readStorage('darkMode')) {
             setTheme(e.matches);
         }
     });
@@ -236,9 +347,9 @@ function initDarkMode() {
 // Auto-refresh functionality
 function initAutoRefresh() {
     setInterval(() => {
-        console.log('Auto-refreshing headlines...');
-        fetchHeadlines(false); // Force fresh fetch
+        fetchHeadlines({ useCache: false });
     }, AUTO_REFRESH_INTERVAL);
+    setInterval(updateTimestamps, 60 * 1000);
 }
 
 // Initialize everything

@@ -156,6 +156,10 @@ main {
   cursor: pointer;
 }
 
+.button[hidden] {
+  display: none;
+}
+
 .button:hover {
   background: var(--muted);
 }
@@ -287,6 +291,42 @@ main {
   padding: calc(var(--spacing) * 2.5) 0;
   border-bottom: 1px solid var(--destructive);
   color: var(--destructive);
+}
+
+.retry {
+  margin-top: calc(var(--spacing) * 4);
+}
+
+/* Gets the focus when a button disappears. It isn't a control, so no outline */
+#headlines:focus {
+  outline: none;
+}
+
+/* New headlines, or a refresh that failed. Fixed, so the list doesn't move */
+.updates.shown {
+  position: fixed;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+  padding-bottom: calc(var(--spacing) * 3 + env(safe-area-inset-bottom));
+  background: var(--background);
+  border-top: 1px solid var(--foreground);
+}
+
+/* Room for the bar, so it doesn't cover the link with the focus or the footer */
+:root:has(.updates.shown) {
+  scroll-padding-bottom: 6rem;
+}
+
+body:has(.updates.shown) {
+  padding-bottom: 6rem;
 }
 
 /* --- About page --- */
